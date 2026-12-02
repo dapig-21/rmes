@@ -8,12 +8,13 @@ import cv2
 from skimage.util import random_noise
 from skimage.transform import rotate
 import random
+import os
 from collections import Counter
 from sklearn.model_selection import LeaveOneGroupOut
 from scipy.signal import find_peaks
 from Utils.mean_average_precision.mean_average_precision import MeanAveragePrecision2d
-from Utils.nms import nms
-from Utils.cbam import cbam_block
+# from Utils.nms import nms
+# from Utils.cbam import cbam_block
 seed=888
 random.seed(seed)
 np.random.seed(seed)
@@ -117,9 +118,9 @@ def RMES():
     dense = layers.Dense(400, activation='relu')(flat)
     outputs = layers.Dense(1, activation='linear')(dense)
     #Takes input u,v,s
-    model = keras.models.Model(inputs=inputs, outputs=outputs)
+    model = keras.models.Model(inputs=inputsC, outputs=outputs)
     # compile
-    sgd = keras.optimizers.Adam(lr=0.0001)
+    sgd = keras.optimizers.Adam(learning_rate=0.0001)  # Keras 3 renamed lr -> learning_rate
     model.compile(loss="mse", optimizer=sgd, metrics=[tf.keras.metrics.MeanAbsoluteError()])
     return model
 
@@ -188,6 +189,10 @@ def training(X, y, groupsLabel, dataset_name, expression_type, final_samples, k,
     weight_reset = model.get_weights() #Initial weights
     callback = tf.keras.callbacks.EarlyStopping(monitor='val_mean_absolute_error', patience=10, restore_best_weights=True)
 
+    # create the folders this function writes to (plots/scores and per-subject weights)
+    os.makedirs('CASME_sq/output', exist_ok=True)
+    os.makedirs('RMES_Weights/' + dataset_name + '/' + expression_type, exist_ok=True)
+
     for train_index, test_index in logo.split(X, y, groupsLabel): # Leave One Subject Out
         subject_count+=1
         print('Subject : ' + str(subject_count))
@@ -197,7 +202,7 @@ def training(X, y, groupsLabel, dataset_name, expression_type, final_samples, k,
         
         print('------Initializing-------') #To reset the model at every LOSO testing
         
-        path = 'RMES_Weights/' + dataset_name + '/' + expression_type + '/s' + str(subject_count) + '.hdf5'
+        path = 'RMES_Weights/' + dataset_name + '/' + expression_type + '/s' + str(subject_count) + '.weights.h5'  # Keras 3 needs this extension
         if(train):
             #Downsampling non expression samples the dataset by 1/2 to reduce dataset bias 
             print('Dataset Labels', Counter(y_train))
@@ -239,7 +244,7 @@ def training(X, y, groupsLabel, dataset_name, expression_type, final_samples, k,
                 callbacks=[callback],
                 class_weight=class_weight_dict
             )
-            model.save(path)
+            model.save_weights(path)  # weights only, matching load_weights below
         else:
             model.load_weights(path)  #Load Pretrained Weights
 
@@ -253,9 +258,10 @@ def training(X, y, groupsLabel, dataset_name, expression_type, final_samples, k,
     return TP, FP, FN, metric_fn
 
 def final_evaluation(TP, FP, FN, metric_fn):
-    precision = TP/(TP+FP)
-    recall = TP/(TP+FN)
-    F1_score = (2 * precision * recall) / (precision + recall)
+    # guard against division by zero when nothing was predicted/spotted (score is 0 in that case)
+    precision = TP/(TP+FP) if (TP+FP) > 0 else 0.0
+    recall = TP/(TP+FN) if (TP+FN) > 0 else 0.0
+    F1_score = (2 * precision * recall) / (precision + recall) if (precision + recall) > 0 else 0.0
     
     print('TP:', TP, 'FP:', FP, 'FN:', FN)
     print('Precision = ', round(precision, 4))

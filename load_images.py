@@ -12,7 +12,7 @@ def crop_images(dataset_name):
     if(dataset_name == 'CASME_sq'):
         # Save the images into folder 'rawpic_crop'
         for subjectName in glob.glob(dataset_name + '/rawpic/*'):
-            dataset_rawpic = dataset_name + '/rawpic/' + str(subjectName.split('/')[-1]) + '/*'
+            dataset_rawpic = dataset_name + '/rawpic/' + str(os.path.basename(subjectName)) + '/*'
     
             # Create new directory for 'rawpic_crop'
             dir_crop = dataset_name + '/rawpic_crop/'
@@ -20,18 +20,18 @@ def crop_images(dataset_name):
               os.mkdir(dir_crop)
     
             #Create new directory for each subject
-            dir_crop_sub = dataset_name + '/rawpic_crop/' + str(subjectName.split('/')[-1]) + '/'
+            dir_crop_sub = dataset_name + '/rawpic_crop/' + str(os.path.basename(subjectName)) + '/'
             if os.path.exists(dir_crop_sub):
               shutil.rmtree(dir_crop_sub)
             os.mkdir(dir_crop_sub)
-            print('Subject', subjectName.split('/')[-1])
+            print('Subject', os.path.basename(subjectName))
             for vid in glob.glob(dataset_rawpic):
-              dir_crop_sub_vid = dir_crop_sub + vid.split('/')[-1] #Get dir of video
+              dir_crop_sub_vid = dir_crop_sub + os.path.basename(vid) #Get dir of video
               if os.path.exists(dir_crop_sub_vid): 
                   shutil.rmtree(dir_crop_sub_vid)
               os.mkdir(dir_crop_sub_vid)
               for dir_crop_sub_vid_img in natsort.natsorted(glob.glob(vid+'/img*.jpg')): #Read images
-                img = dir_crop_sub_vid_img.split('/')[-1]
+                img = os.path.basename(dir_crop_sub_vid_img)
                 count = img[3:-4] #Get img num Ex 001,002,...,2021
                 # Load the image
                 image = cv2.imread(dir_crop_sub_vid_img)
@@ -58,14 +58,14 @@ def crop_images(dataset_name):
     
         for vid in glob.glob(dataset_name + '/SAMM_longvideos/*'):
             count = 0
-            dir_crop = dataset_name + '/SAMM_longvideos_crop/' + vid.split('/')[-1]
+            dir_crop = dataset_name + '/SAMM_longvideos_crop/' + os.path.basename(vid)
     
             if os.path.exists(dir_crop): #Delete dir if exist and create new dir
               shutil.rmtree(dir_crop)
             os.mkdir(dir_crop)
-            print('Video', vid.split('/')[-1])
+            print('Video', os.path.basename(vid))
             for dir_crop_img in natsort.natsorted(glob.glob(vid+'/*.jpg')):
-                img = dir_crop_img.split('/')[-1].split('.')[0]
+                img = os.path.basename(dir_crop_img).split('.')[0]
                 count = img[-4:] #Get img num Ex 0001,0002,...,2021
                 # Load the image
                 image = cv2.imread(dir_crop_img)
@@ -95,31 +95,31 @@ def load_images(dataset_name):
     
     if(dataset_name == 'CASME_sq'):
         for i, dir_sub in enumerate(natsort.natsorted(glob.glob(dataset_name + "/rawpic_crop_aligned_openface/*"))):
-          print('Subject: ' + dir_sub.split('/')[-1])
-          subjects.append(dir_sub.split('/')[-1])
+          print('Subject: ' + os.path.basename(dir_sub))
+          subjects.append(os.path.basename(dir_sub))
           subjectsVideos.append([])
           for dir_sub_vid in natsort.natsorted(glob.glob(dir_sub + "/*")):
-            print(dir_sub_vid.split('/')[-1])
-            videoNames.append(dir_sub_vid.split('/')[-1])
-            subjectsVideos[-1].append(dir_sub_vid.split('/')[-1].split('_')[1][:4]) # Ex:'CASME_sq/rawpic_aligned/s15/15_0101disgustingteeth' -> '0101' 
+            print(os.path.basename(dir_sub_vid))
+            videoNames.append(os.path.basename(dir_sub_vid))
+            subjectsVideos[-1].append(os.path.basename(dir_sub_vid).split('_')[1][:4]) # Ex:'CASME_sq/rawpic_aligned/s15/15_0101disgustingteeth' -> '0101' 
             image = []
-            for dir_sub_vid_img in natsort.natsorted(glob.glob(dir_sub_vid + "/"+dir_sub_vid.split('/')[-1]+ "_aligned/frame*.bmp")):
+            for dir_sub_vid_img in natsort.natsorted(glob.glob(dir_sub_vid + "/"+os.path.basename(dir_sub_vid)+ "_aligned/frame*.bmp")):
               image.append(cv2.imread(dir_sub_vid_img, 0))
             images.append(np.array(image))
         
     elif(dataset_name == 'SAMMLV'):
         for i, dir_vid in enumerate(natsort.natsorted(glob.glob(dataset_name + "/SAMM_longvideos_crop_aligned_openface/*"))):
-          print('Subject: ' + dir_vid.split('/')[-1].split('_')[0])
-          subject = dir_vid.split('/')[-1].split('_')[0]
-          subjectVideo = dir_vid.split('/')[-1]
+          print('Subject: ' + os.path.basename(dir_vid).split('_')[0])
+          subject = os.path.basename(dir_vid).split('_')[0]
+          subjectVideo = os.path.basename(dir_vid)
           videoNames.append(subjectVideo)
           if (subject not in subjects): #Only append unique subject name
             subjects.append(subject)
             subjectsVideos.append([])
-          subjectsVideos[-1].append(dir_vid.split('/')[-1])
+          subjectsVideos[-1].append(os.path.basename(dir_vid))
     
           image = []
-          for dir_vid_img in natsort.natsorted(glob.glob(dir_vid + "/"+dir_vid.split('/')[-1]+ "_aligned/frame*.bmp")):
+          for dir_vid_img in natsort.natsorted(glob.glob(dir_vid + "/"+os.path.basename(dir_vid)+ "_aligned/frame*.bmp")):
             image.append(cv2.imread(dir_vid_img, 0))
           image = np.array(image)
           images.append(image)

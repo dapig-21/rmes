@@ -1,4 +1,5 @@
 import numpy as np
+import os
 import warnings
 warnings.simplefilter(action='ignore', category=FutureWarning)
 
@@ -35,6 +36,7 @@ def shape_to_np(shape, dtype="int"):
     return coords
 
 def extract_preprocess(final_images, k, final_names, dataset_name, fromSaved=True):
+    os.makedirs(dataset_name + '/graphData_k' + str(k) + '_phase_openface/processed', exist_ok=True)
     predictor_model = "Utils/shape_predictor_68_face_landmarks.dat"
     face_detector = dlib.get_frontal_face_detector()
     face_pose_predictor = dlib.shape_predictor(predictor_model)
@@ -111,8 +113,9 @@ def extract_preprocess(final_images, k, final_names, dataset_name, fromSaved=Tru
                     y54 = min(shape[57][1] + 3, 27)
 
                 # phase difference from [video][img_count] to [video][img_count+k]
-                cosdiff = phase_cos[(img_count+1):(img_count+k)].sum(axis=0)
-                sindiff = phase_sin[(img_count+1):(img_count+k)].sum(axis=0)
+                # ascontiguousarray: phase was transposed on load, and cv2.fillPoly needs C-ordered memory
+                cosdiff = np.ascontiguousarray(phase_cos[(img_count+1):(img_count+k)].sum(axis=0))
+                sindiff = np.ascontiguousarray(phase_sin[(img_count+1):(img_count+k)].sum(axis=0))
 
                 # Eye masking
                 left_eye = [(x11, y11), (x12, y12), (x13, y13), (x14, y14), (x15, y15), (x16, y16)]

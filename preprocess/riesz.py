@@ -24,28 +24,38 @@ def getPhase(path, dataset_name, eng):
     phase_cos_sin = np.asarray(phase_cos_sin)
     return phase_cos_sin
 
-def riesz(dataset_name, output_folder):
+def riesz(dataset_name, output_folder, only_video=None):
     eng = matlab.engine.start_matlab()
-    eng.cd(r'preprocess/RieszPyramid/', nargout=0)
+    eng.cd(os.path.abspath(os.path.join('preprocess', 'RieszPyramid')), nargout=0)
     dir_output = dataset_name + '/' + output_folder
     if os.path.exists(dir_output) == False:
         os.mkdir(dir_output)
 
-    alreadySaved = glob.glob(dir_output+'/*.npy')
+    # video names that already have a saved phase file (e.g. '15_0101disgustingteeth')
+    alreadySaved = {os.path.basename(f)[:-len('_node.npy')] for f in glob.glob(dir_output + '/*_node.npy')}
     if (dataset_name == 'CASME_sq'):
         # Save the images into folder 'rawpic_crop'
         for subjectName in tqdm(glob.glob(dataset_name + '/rawpic_crop_aligned_openface/*')):
             # Create new directory for each subject
-            dir_crop_sub = dataset_name + '/rawpic_crop_aligned_openface/' + str(subjectName.split('/')[-1]) + '/*'
-            print('Subject', subjectName.split('/')[-1])
+            dir_crop_sub = dataset_name + '/rawpic_crop_aligned_openface/' + str(os.path.basename(subjectName)) + '/*'
+            print('Subject', os.path.basename(subjectName))
             for vid in glob.glob(dir_crop_sub):
-                folder = vid.split('/')[-1]
+                folder = os.path.basename(vid)
+                if only_video and folder != only_video:
+                    continue
                 if folder in alreadySaved:
                     continue
-                path = '../../' + vid + '/' + folder + '_aligned/'
+                path = os.path.abspath(os.path.join(vid, folder + '_aligned'))
                 phase_cos_sin = getPhase(path, dataset_name, eng) # 27, 27, N
-                np.save(dir_output + '/' + folder, phase_cos_sin)
+                # saved as <video>_node.npy, the name extraction_preprocess.readPhase loads
+                np.save(os.path.join(dir_output, folder + '_node'), phase_cos_sin)
 
 
 if __name__ == '__main__':
-    riesz('CASME_sq', 'phase')
+    import argparse
+    parser = argparse.ArgumentParser()
+    # e.g. --video 15_0508funnydunkey to process a single video as a test
+    parser.add_argument('--video', type=str, default=None)
+    args = parser.parse_args()
+    # folder name matches what extraction_preprocess.readPhase expects (k = 6)
+    riesz('CASME_sq', 'graphData_k6_phase_openface', args.video)
